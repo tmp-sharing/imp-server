@@ -20,6 +20,7 @@ package imp;
 
 import blbutil.Const;
 import java.io.PrintWriter;
+import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.util.stream.IntStream;
 import vcf.Marker;
@@ -276,6 +277,15 @@ public final class ImputedRecBuilder {
         out.print(marker.alleles());
     }
 
+    // Helper method to remove trailing zeros
+    private String removeTrailingZeros(String value) {
+        try {
+            return new BigDecimal(value).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException e) {
+            return value; // fallback, in the very unlikely case that it is not a valid number
+        }
+    }
+
     private void printInfoField(PrintWriter out, boolean isImputed) {
         if (nAlleles==1) {
             if (isImputed) {
@@ -285,11 +295,11 @@ public final class ImputedRecBuilder {
         else {
             for (int a=1; a<nAlleles; ++a) {
                 out.print( (a==1) ? "DR2=" : Const.comma);
-                out.print(R2_VALS[(int) Math.rint(100*r2(a))]);
+                out.print(removeTrailingZeros(R2_VALS[(int) Math.rint(100*r2(a))]));
             }
             for (int a=1; a<nAlleles; ++a) {
                 out.print( (a==1) ? ";AF=" : Const.comma);
-                out.print(DF4.format(sumAlProbs[a]/nInputTargHaps));
+                out.print(removeTrailingZeros(DF4.format(sumAlProbs[a]/nInputTargHaps)));
             }
             String endSubfield = extractEnd(marker);
             if (endSubfield!=null) {
