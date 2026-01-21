@@ -37,16 +37,14 @@ import vcf.Marker;
  */
 public final class ImputedRecBuilder {
 
-    private static final DecimalFormat DF = new DecimalFormat("#.##");
-    private static final DecimalFormat DF2 = new DecimalFormat("0.00");
-    private static final DecimalFormat DF4 = new DecimalFormat("0.0000");
+    private static final DecimalFormat DF2 = new DecimalFormat("0.##");
+    private static final DecimalFormat DF4 = new DecimalFormat("0.####");
 
     private static final String[] DS_VALS = IntStream.range(0, 201)
-            .mapToObj(j -> DF.format(j/100.0))
+            .mapToObj(j -> DF2.format(j/100.0))
             .toArray(String[]::new);
     private static final String[] R2_VALS = IntStream.range(0, 101)
-            .limit(101)
-            .mapToObj(i -> (DS_VALS[i].length()!=4 ? DF2.format(i/100.0) : DS_VALS[i]))
+            .mapToObj(j -> DF2.format(j/100.0))
             .toArray(String[]::new);
 
     private static final String[] DEFAULT_HOM_REF_FIELDS = defaultHomRefFields();
@@ -324,7 +322,9 @@ public final class ImputedRecBuilder {
             float meanTerm = sum*sum/(nInputTargHaps);
             float num = (sum2 - meanTerm);
             float den = (sum - meanTerm);
-            return num <= 0 ? 0f : num/den;
+            float threshold = 0.001f;
+            boolean alProbsBounded = Math.min(sum, (nInputTargHaps - sum)) < threshold;
+            return ((num <= 0) || alProbsBounded) ? 0f : (num/den);
         }
     }
 
