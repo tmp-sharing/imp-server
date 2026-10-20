@@ -196,6 +196,12 @@ public class RefTargSlidingWindow implements SlidingWindow {
 
     private static class Reader implements Runnable {
 
+        /**
+         * Length, in cM, by which the last window of a chromosome extends
+         * past its last target marker.
+         */
+        private static final float LAST_WINDOW_EXTENSION = 0.5f;
+
         private final GeneticMap genMap;
         private final float windowCM;
         private final int windowMarkers;
@@ -301,10 +307,19 @@ public class RefTargSlidingWindow implements SlidingWindow {
                 nextTargRec = targIt.hasNext() ? targIt.next() : null;
             }
             if (impute) {
+                boolean lastChromWindow = targRecs.isEmpty()==false
+                        && (nextTargRec==null
+                            || nextTargRec.marker().chromIndex()!=chromIndex);
+                int refEndPos = endPos;
+                if (lastChromWindow) {
+                    Marker lastTargMarker = targRecs.get(targRecs.size() - 1).marker();
+                    double endCm = genMap.genPos(lastTargMarker) + LAST_WINDOW_EXTENSION;
+                    refEndPos = genMap.basePos(chromIndex, endCm);
+                }
                 while (nextRefRec!=null
                         && nextRefRec.marker().chromIndex()==chromIndex
-                        && nextRefRec.marker().pos()<endPos
-                        && refRecs.size()<windowMarkers) {
+                        && nextRefRec.marker().pos()<refEndPos
+                        && (lastChromWindow || refRecs.size()<windowMarkers)) {
                     refRecs.add(nextRefRec);
                     inTarg.add(Boolean.FALSE);
                     nextRefRec = refIt.hasNext() ? refIt.next() : null;
@@ -335,7 +350,7 @@ public class RefTargSlidingWindow implements SlidingWindow {
             BasicGT targGT = new BasicGT(targRecs.toArray(new GTRec[0]));
             boolean lastWindow = (nextTargRec==null || nextRefRec==null);
             MarkerIndices markerIndices = markerIndices(refGT, lastWindow,
-                    refOverlapEnd, endPos);
+                    refOverlapEnd, endPos, chromIndex);
             return new Window(genMap, windowIndex, lastWindow,
                     markerIndices, refGT, targGT);
         }
@@ -363,9 +378,11 @@ public class RefTargSlidingWindow implements SlidingWindow {
         }
 
         private MarkerIndices markerIndices(RefGT refGT, boolean lastWindow,
-                int refOverlapEnd, int endPos) {
-            boolean chromEnd =  lastWindow
-                    || (refRecs.get(0).marker().chromIndex() != nextRefRec.marker().chromIndex());
+                int refOverlapEnd, int endPos, int chromIndex) {
+            boolean chromEnd = lastWindow
+                    || nextTargRec==null
+                    || nextTargRec.marker().chromIndex()!=chromIndex
+                    || nextRefRec.marker().chromIndex()!=chromIndex;
             int refOverlapStart = overlapStart(refGT, chromEnd, endPos);
             boolean[] inTarget = new boolean[inTarg.size()];
             for (int j=0; j<inTarget.length; ++j) {
